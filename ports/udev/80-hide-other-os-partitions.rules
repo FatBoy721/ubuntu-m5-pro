@@ -1,0 +1,3 @@
+# Hide the internal disk partitions of macOS, Omarchy and other boot entries from GNOME (Files, dock).
+# Replace the three PARTUUIDs with your Ubuntu ESP, /boot and root (lsblk -no NAME,PARTUUID).
+SUBSYSTEM=="block", KERNEL=="nvme0n1p*", ENV{ID_PART_ENTRY_UUID}!="ESP-PARTUUID|BOOT-PARTUUID|ROOT-PARTUUID", ENV{UDISKS_IGNORE}="1"

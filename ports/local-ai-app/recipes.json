@@ -1,0 +1,18 @@
+{
+  "m5-muse-glimmer-30b": {
+    "name": "Muse Glimmer 30B (M5, CPU)",
+    "model": "muse-glimmer-30b",
+    "card": "asahi-m5-pro",
+    "engine": "llama.cpp",
+    "launch": {
+      "kind": "host",
+      "backend": "asahi-vulkan",
+      "command": ["/home/YOUR_USER/llama.cpp/build/bin/llama-server",
+        "-m", "/path/to/Muse-Glimmer-30B-KQuant-17GB-Q4_K_M.gguf",
+        "--mmproj", "/path/to/mmproj-Muse-Glimmer-30B-Q4_K_M.gguf",
+        "-t", "12", "-tb", "18", "--host", "127.0.0.1", "--port", "0", "-c", "65536", "--metrics", "--jinja"],
+      "ctx": 65536,
+      "cards": 1
+    }
+  }
+}

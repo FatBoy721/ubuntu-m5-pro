@@ -1,0 +1,8 @@
+{
+  "uuid": "tailscale@ubuntu-m5-pro",
+  "name": "Tailscale",
+  "description": "Omarchy's Tailscale bar widget for GNOME: the dot-grid mark in the top bar and a keyboard-driven panel with an on/off switch, connections, exit nodes with Mullvad regions, and your machines with copy IP/name/DNS and Taildrop send.",
+  "shell-version": ["48", "49", "50"],
+  "url": "https://github.com/FatBoy721/ubuntu-m5-pro",
+  "version": 2
+}

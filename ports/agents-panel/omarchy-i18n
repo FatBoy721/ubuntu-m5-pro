@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stand-in for Omarchy's translation helper: no catalog here, so print the
+# message's values (e.g. "agents.sessionsUse Claude Second" -> "Claude · Second").
+shift
+[ $# -gt 0 ] && { out=$1; shift; for a in "$@"; do out="$out · $a"; done; printf '%s\n' "$out"; } || true

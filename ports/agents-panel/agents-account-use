@@ -1,0 +1,6 @@
+#!/bin/sh
+# Switch the account new Claude/Codex/Grok sessions use (Omarchy's script).
+# Usage: agents-account-use <claude|codex|grok> <account-id|next>
+export OMARCHY_PATH="$HOME/.local/share/omarchy-agents"
+export PATH="$OMARCHY_PATH/bin:$HOME/.local/bin:$PATH"
+exec omarchy-agent-account-use "$@"

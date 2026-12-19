@@ -1,0 +1,17 @@
+.my-agents-gauge { width: 20px; height: 20px; }
+.my-agents-label { padding-left: 5px; font-weight: bold; color: #89b4fa; }
+.my-agents-label.warn { color: #f9e2af; }
+.my-agents-label.alarm { color: #f38ba8; }
+.my-agents-header { font-weight: bold; }
+.my-agents-plan { color: #9aa1b7; padding-left: 6px; }
+.my-agents-dim { color: #9aa1b7; font-size: 0.9em; }
+.my-agents-row { spacing: 8px; }
+.my-agents-limit-label { min-width: 130px; color: #cdd6f4; }
+.my-agents-meter { width: 120px; height: 6px; border-radius: 3px; background-color: rgba(255,255,255,0.12); }
+.my-agents-fill { height: 6px; border-radius: 3px; background-color: #89b4fa; }
+.my-agents-fill.warn { background-color: #f9e2af; }
+.my-agents-fill.alarm { background-color: #f38ba8; }
+.my-agents-pct { min-width: 38px; text-align: right; }
+.my-agents-reset { color: #9aa1b7; min-width: 70px; }
+.my-agents-active { color: #a6e3a1; font-size: 0.8em; font-weight: bold; padding-left: 6px; }
+.my-agents-use { color: #89b4fa; font-size: 0.8em; padding-left: 6px; }

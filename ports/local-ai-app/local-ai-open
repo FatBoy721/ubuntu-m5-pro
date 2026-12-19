@@ -1,0 +1,4 @@
+#!/bin/sh
+# Open the Local AI app page in a Brave app window, with the key from its config.
+KEY=$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/.local-ai/config.json')))['key'])")
+exec brave-browser --app="http://127.0.0.1:18700/#key=$KEY"

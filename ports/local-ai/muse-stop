@@ -1,0 +1,2 @@
+#!/bin/sh
+pkill -f "llama-server -m .*Muse-Glimmer" && echo stopped

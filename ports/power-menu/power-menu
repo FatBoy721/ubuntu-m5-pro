@@ -1,0 +1,5 @@
+#!/bin/sh
+# Power button: open the Power Menu extension; if it isn't running, fall back
+# to GNOME's own power-off dialog.
+gdbus call --session --dest org.gnome.Shell --object-path /org/ubuntum5pro/PowerMenu \
+  --method org.ubuntum5pro.PowerMenu.Show >/dev/null 2>&1 || exec gnome-session-quit --power-off

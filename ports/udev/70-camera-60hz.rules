@@ -1,0 +1,4 @@
+# Built-in camera anti-flicker: the driver defaults to 50 Hz (Europe). Use 60 Hz for
+# North American lighting, or banding and dim, noisy exposure show up indoors.
+# Change =2 to =1 where mains power is 50 Hz.
+ACTION=="add", SUBSYSTEM=="video4linux", ATTR{name}=="apple-isp", RUN+="/usr/bin/v4l2-ctl -d $devnode -c power_line_frequency=2"

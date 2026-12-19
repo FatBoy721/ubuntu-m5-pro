@@ -1,0 +1,2 @@
+# From Omarchy (60-omarchy-io-scheduler.rules): kyber keeps interactive reads flowing while big writes fill the queue.
+ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="nvme*|sd*|mmcblk*|vd*", ATTR{queue/scheduler}="kyber"

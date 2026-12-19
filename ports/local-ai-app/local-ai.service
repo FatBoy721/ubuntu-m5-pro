@@ -1,0 +1,15 @@
+[Unit]
+Description=Local AI (Sybil Solutions app server, M5 patch)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node %h/.local/share/local-ai/server/index.js
+Environment=SHELL=/bin/bash
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+# engines the app starts outlive an app restart; the app adopts them again
+KillMode=process
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Run Omarchy's agent usage collectors outside Omarchy.
+# The scripts live in ~/.local/share/omarchy-agents/{bin,shell/plugins/agents}.
+export OMARCHY_PATH="$HOME/.local/share/omarchy-agents"
+export PATH="$OMARCHY_PATH/bin:$PATH"
+exec omarchy-agent-usage-update "$@"

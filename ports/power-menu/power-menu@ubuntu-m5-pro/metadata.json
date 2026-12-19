@@ -1,0 +1,8 @@
+{
+  "uuid": "power-menu@ubuntu-m5-pro",
+  "name": "Power Menu",
+  "description": "Omarchy-style power menu: Lock, Suspend, Log Out, Restart, Shut Down. Opened by the power button through a D-Bus call.",
+  "shell-version": ["48", "49", "50"],
+  "url": "https://github.com/FatBoy721/ubuntu-m5-pro",
+  "version": 1
+}

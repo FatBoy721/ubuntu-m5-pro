@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Muse Chat (local AI)
+Comment=Muse Glimmer 30B running on this Mac, offline
+Exec=/home/YOUR_USER/.local/bin/muse-chat
+Icon=utilities-terminal
+Terminal=false
+Type=Application
+Categories=Utility;

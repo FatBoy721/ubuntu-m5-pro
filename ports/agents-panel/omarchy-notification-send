@@ -1,0 +1,13 @@
+#!/bin/sh
+# Stand-in for Omarchy's notification helper: map to notify-send.
+args=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    -g) shift ;;                                   # Nerd Font glyph: no equivalent
+    --image) shift; set -- "$@"; args="$args -i $1" ;;
+    -u) shift; args="$args -u $1" ;;
+    *) break ;;
+  esac
+  shift
+done
+exec notify-send $args "$@"

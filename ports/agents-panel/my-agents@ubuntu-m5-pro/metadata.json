@@ -1,0 +1,8 @@
+{
+  "uuid": "my-agents@ubuntu-m5-pro",
+  "name": "My Agents",
+  "description": "Omarchy's agents panel for GNOME: usage limits, reset times and today's activity for every AI coding agent, read from the records omarchy-agent-usage-update writes.",
+  "shell-version": ["48", "49", "50"],
+  "url": "https://github.com/FatBoy721/ubuntu-m5-pro",
+  "version": 1
+}

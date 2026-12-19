@@ -1,0 +1,8 @@
+{
+  "uuid": "computer-use@ubuntu-m5-pro",
+  "name": "Computer Use",
+  "description": "Lets a local AI agent see the screen and use the mouse and keyboard (through the computer-use MCP server). Shows a top-bar icon while an agent is using it; its switch turns it off.",
+  "shell-version": ["48", "49", "50"],
+  "url": "https://github.com/FatBoy721/ubuntu-m5-pro",
+  "version": 1
+}
