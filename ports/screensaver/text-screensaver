@@ -1,0 +1,132 @@
+#!/usr/bin/python3
+"""Animated text screensaver for GNOME, drawn by TerminalTextEffects.
+
+text-screensaver            show it now, on every display; any input closes it
+text-screensaver --watch    wait in the background and show it when idle
+text-screensaver --snapshot FILE.png [SECONDS]   show it for 6 seconds and save a picture
+
+Settings: ~/.config/text-screensaver/text.txt (the art) and
+SCREENSAVER_IDLE (seconds, default 150), SCREENSAVER_EFFECT (one effect, such as wipe).
+"""
+import os, shutil, subprocess, sys
+import gi
+from gi.repository import Gio, GLib
+
+ART = os.path.expanduser("~/.config/text-screensaver/text.txt")
+LOOP = """while :; do tte --input-file "$1" --frame-rate 60 --canvas-width 0 --canvas-height 0 \
+--anchor-canvas c --anchor-text c --reuse-canvas --no-eol --no-restore-cursor ${SCREENSAVER_EFFECT:---random-effect}; sleep 4; done"""
+
+
+def monitor():
+    return Gio.DBusProxy.new_for_bus_sync(
+        Gio.BusType.SESSION, 0, None, "org.gnome.Mutter.IdleMonitor",
+        "/org/gnome/Mutter/IdleMonitor/Core", "org.gnome.Mutter.IdleMonitor", None)
+
+
+def on_lock(callback):
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    bus.signal_subscribe("org.gnome.ScreenSaver", "org.gnome.ScreenSaver", "ActiveChanged",
+                         None, None, 0, lambda *a: callback() if a[5][0] else None)
+
+
+def busy():
+    """True while an app (a video, a call) asks the screen to stay on, or it is locked."""
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    ask = lambda name, path, method, arg: bus.call_sync(
+        name, path, name, method, arg, None, 0, 2000, None)[0]
+    try:
+        return ask("org.gnome.SessionManager", "/org/gnome/SessionManager", "IsInhibited",
+                   GLib.Variant("(u)", (8,))) or \
+            ask("org.gnome.ScreenSaver", "/org/gnome/ScreenSaver", "GetActive", None)
+    except GLib.Error:
+        return True
+
+
+def watch():
+    idle, child = monitor(), []
+    seconds = int(os.environ.get("SCREENSAVER_IDLE", "150"))
+    watch_id = idle.AddIdleWatch("(t)", seconds * 1000)
+
+    def fired(_proxy, _sender, signal, args):
+        if signal == "WatchFired" and args[0] == watch_id and not busy():
+            if not child or child[0].poll() is not None:
+                child[:] = [subprocess.Popen([sys.executable, os.path.abspath(__file__)])]
+    idle.connect("g-signal", fired)
+    GLib.MainLoop().run()
+
+
+def show(snapshot=None, seconds=6):
+    gi.require_version("Gdk", "4.0")
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Vte", "3.91")
+    from gi.repository import Gdk, Gtk, Pango, Vte
+    app = Gtk.Application(application_id="io.github.text_screensaver")
+    ready, terminals = [False], []
+
+    def quit_now(*_):
+        if ready[0]:
+            app.quit()
+        return False
+
+    def activate(_app):
+        css = Gtk.CssProvider()
+        css.load_from_string("window, vte-terminal { background: #000; padding: 0; }")
+        display = Gdk.Display.get_default()
+        Gtk.StyleContext.add_provider_for_display(display, css, 900)
+        for screen in display.get_monitors():
+            window = Gtk.ApplicationWindow(application=app, decorated=False, title="Screensaver")
+            terminal = Vte.Terminal(hexpand=True, vexpand=True, can_focus=False)
+            terminal.set_cursor_from_name("none")
+            window.set_cursor_from_name("none")
+            black, white = Gdk.RGBA(), Gdk.RGBA()
+            black.parse("#000"), white.parse("#fff")
+            terminal.set_colors(white, black, None)
+            terminal.set_font(Pango.FontDescription("monospace 14"))
+            terminal.set_scrollback_lines(0)
+            terminals.append(terminal)
+            window.set_child(terminal)
+            keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+            keys.connect("key-pressed", quit_now)
+            window.add_controller(keys)
+            window.fullscreen_on_monitor(screen)
+            window.present()
+            # Start once the window has its full size, so the text is centred.
+            GLib.timeout_add(700, lambda t=terminal: t.spawn_async(
+                Vte.PtyFlags.DEFAULT, None, ["/bin/sh", "-c", LOOP, "sh", ART], None,
+                GLib.SpawnFlags.DEFAULT, None, None, -1, None, None))
+        GLib.timeout_add(1000, lambda: ready.__setitem__(0, True))
+        if snapshot:
+            GLib.timeout_add(int(seconds) * 1000, save)
+            return
+        idle = monitor()
+        app.idle = idle
+
+        def arm():
+            idle.AddUserActiveWatch("()")
+            idle.connect("g-signal", lambda _p, _s, name, _a: quit_now() if name == "WatchFired" else None)
+        GLib.timeout_add(1100, arm)
+        on_lock(app.quit)
+
+    def save():
+        terminal = terminals[0]
+        paint, snap = Gtk.WidgetPaintable(widget=terminal), Gtk.Snapshot()
+        scale = terminal.get_scale_factor()
+        snap.scale(scale, scale)
+        paint.snapshot(snap, terminal.get_width(), terminal.get_height())
+        terminal.get_native().get_renderer().render_texture(snap.to_node(), None).save_to_png(snapshot)
+        print(len(terminals), "display(s),", terminal.get_column_count(), "x", terminal.get_row_count())
+        app.quit()
+
+    app.connect("activate", activate)
+    app.run(None)
+
+
+if __name__ == "__main__":
+    if not os.path.exists(ART) or not shutil.which("tte"):
+        sys.exit("run install.sh first")
+    if sys.argv[1:] == ["--watch"]:
+        watch()
+    elif len(sys.argv) > 2 and sys.argv[1] == "--snapshot":
+        show(*sys.argv[2:4])
+    else:
+        show()

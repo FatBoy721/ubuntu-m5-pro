@@ -1,0 +1,205 @@
+--- a/drivers/net/wireless/apple/centauri/t6050/centauri_wifi.c
++++ b/drivers/net/wireless/apple/centauri/t6050/centauri_wifi.c
+@@ -214,6 +214,8 @@
+ 	 * data_tx_lock.
+ 	 */
+ 	bool host_secured, host_keyed;
++	/* 802.1X where the client hands over the PMK and the firmware runs the handshake. */
++	bool chip_1x;
+ 	/* The firmware was told to leave EAPOL to the host. */
+ 	bool host_rule;
+ 	/* Length pins a DMA slot until completion, even across associations. */
+@@ -1343,6 +1345,22 @@
+ 					wifi->connect_event = true;
+ 					wifi->connect_status = status;
+ 				}
++				if (command == 0x80000000 && !status &&
++				    wifi->chip_1x && wifi->connected &&
++				    !wifi->host_keyed) {
++					spin_lock_bh(&wifi->data_tx_lock);
++					WRITE_ONCE(wifi->host_keyed, true);
++					if (data_tx_open(wifi))
++						netif_wake_queue(wifi->netdev);
++					spin_unlock_bh(&wifi->data_tx_lock);
++					cfg80211_port_authorized(wifi->netdev,
++								 wifi->bssid, NULL,
++								 0, GFP_ATOMIC);
++				}
++				if (wifi->chip_1x)
++					dev_info(&wifi->control->pdev->dev,
++						 "802.1X event %08x status %u\n",
++						 command, status);
+ 				if (command == 0x80000003 ||
+ 				    command == 0x80000004 ||
+ 				    (command == 0x80000000 && status &&
+@@ -2605,7 +2623,8 @@
+ 	if (*akm != WLAN_AKM_SUITE_8021X || !rsn_lists_akm(own, own_size, *akm))
+ 		return -EOPNOTSUPP;
+ 	offset = rsn_caps_offset(target, target_size);
+-	if (mfpc || (offset >= 0 &&
++	if ((mfpc && !target_size) ||
++	    (offset >= 0 &&
+ 		     (get_unaligned_le16(target + offset) & (BIT(6) | BIT(7)))))
+ 		return -EOPNOTSUPP;
+ 	put_unaligned_le16(1, body);
+@@ -2690,6 +2709,7 @@
+ 	int ret = 0, offset, band;
+ 	bool sae = false, mfpc = false, open = false;
+ 	bool roam = !!params->prev_bssid, leave_first = false;
++	bool chip_1x = false;
+ 	bool abort_roam = false;
+ 	u8 password[2 + SAE_PASSWORD_MAX_LEN];
+ 	u32 akm = 0;
+@@ -2745,7 +2765,14 @@
+ 	mfpc = get_unaligned_le16(rsn + 2 + offset) & BIT(7);
+ 	if (params->crypto.n_akm_suites == 1 &&
+ 	    params->crypto.akm_suites[0] == WLAN_AKM_SUITE_8021X) {
+-		ret = host_rsn(&params->crypto, rsn + 2, rsn[1], target,
++		chip_1x = params->want_1x;
++		akm = WLAN_AKM_SUITE_8021X;
++		if (chip_1x)
++			ret = rsn_lists_akm(rsn + 2, rsn[1], akm) ?
++				      select_rsn(rsn + 2, rsn[1], akm, rsn_body) :
++				      -EOPNOTSUPP;
++		else
++			ret = host_rsn(&params->crypto, rsn + 2, rsn[1], target,
+ 			       target_rsn(wiphy, params, target), mfpc, &akm,
+ 			       rsn_body);
+ 	} else {
+@@ -2894,7 +2921,7 @@
+ 			payload[0x47] = CONNECT_AKM_8021X;
+ 		put_unaligned_le16(CONNECT_CIPHER_CCMP, payload + 0x48);
+ 	}
+-	if (!open && !sae) {
++	if (!open && !sae && !chip_1x) {
+ 		put_unaligned_le16(32, payload + 0x4a);
+ 		/*
+ 		 * The command needs a key to be accepted. Where the client
+@@ -2926,7 +2953,7 @@
+ 		memzero_explicit(password, sizeof(password));
+ 	}
+ 
+-	if (!open)
++	if (!open && !chip_1x)
+ 		append_tlv(payload, &size, 316, &roaming, 1);
+ 	/*
+ 	 * TLV 382: the AKMs the firmware may choose (a bit per RSN suite type),
+@@ -2941,10 +2968,20 @@
+ 		append_tlv(payload, &size, 382, allowed, sizeof(allowed));
+ 	}
+ 	append_tlv(payload, &size, 376, mld_defaults, sizeof(mld_defaults));
++	/*
++	 * TLV 391, bit 0: forget cached PMKSAs. Otherwise the firmware joins
++	 * with the key of an earlier login, whatever the client's credentials.
++	 */
++	if (chip_1x) {
++		static const u8 clear_pmksa[4] = { 1 };
++
++		append_tlv(payload, &size, 391, clear_pmksa, sizeof(clear_pmksa));
++	}
+ 	wifi->connect_size = size;
+ 	wifi->connect_open = open;
+ 	WRITE_ONCE(wifi->host_keyed, false);
+ 	WRITE_ONCE(wifi->host_secured, akm == WLAN_AKM_SUITE_8021X);
++	wifi->chip_1x = chip_1x;
+ 
+ 	if (open) {
+ 		dev_dbg(dev, "join without security on %u MHz\n",
+@@ -3159,13 +3196,13 @@
+ 	bool old = wifi->host_rule;
+ 	int ret, restore;
+ 
+-	if (old == wifi->host_secured)
++	if (old == (wifi->host_secured && !wifi->chip_1x))
+ 		return 0;
+ 	ret = station_stop(wifi);
+ 	if (ret)
+ 		return ret;
+ 	wifi->configured = false;
+-	ret = host_rule_start(wifi, wifi->host_secured);
++	ret = host_rule_start(wifi, wifi->host_secured && !wifi->chip_1x);
+ 	/*
+ 	 * Refused: this join fails, but the interface goes back to how it was,
+ 	 * for the next one. A transport fault has its recovery on the way; a
+@@ -5086,7 +5123,7 @@
+ 	    (pairwise ? key_index != 0 : key_index < 1 || key_index > 3))
+ 		return -EOPNOTSUPP;
+ 	mutex_lock(&wifi->lock);
+-	if (!wifi->connected || !wifi->host_secured ||
++	if (!wifi->connected || !wifi->host_secured || wifi->chip_1x ||
+ 	    READ_ONCE(wifi->stopping) ||
+ 	    (pairwise && mac_addr && !ether_addr_equal(mac_addr, wifi->bssid))) {
+ 		ret = -ENOTCONN;
+@@ -5145,7 +5182,7 @@
+ 	mutex_lock(&wifi->lock);
+ 	if (!wifi->connected) {
+ 		/* Its keys went with the association. */
+-	} else if (!wifi->host_secured || !pairwise) {
++	} else if (!wifi->host_secured || wifi->chip_1x || !pairwise) {
+ 		ret = -EOPNOTSUPP;
+ 	} else if (key_index ||
+ 		   (mac_addr && !ether_addr_equal(mac_addr, wifi->bssid))) {
+@@ -5167,7 +5204,54 @@
+ 	return 0;
+ }
+ 
++/*
++ * Command 0x30000 with cipher 4 (CCMP) in place of 5 hands the firmware's
++ * handshake the PMK of the 802.1X login: the AP's address, two zero bytes,
++ * the cipher, the PMK's length and the PMK.
++ */
++static int wifi_set_pmk(struct wiphy *wiphy, struct net_device *netdev,
++			const struct cfg80211_pmk_conf *conf)
++{
++	struct centauri_t6050_wifi *wifi =
++		*(struct centauri_t6050_wifi **)wiphy_priv(wiphy);
++	u8 payload[64] = {};
++	u16 slot;
++	int ret;
++
++	if (!conf->pmk_len || conf->pmk_len > 48 || conf->pmk_r0_name)
++		return -EOPNOTSUPP;
++	mutex_lock(&wifi->lock);
++	if (!wifi->connected || !wifi->chip_1x || READ_ONCE(wifi->stopping) ||
++	    !ether_addr_equal(conf->aa, wifi->bssid)) {
++		ret = -ENOTCONN;
++		goto out;
++	}
++	memcpy(payload, wifi->bssid, ETH_ALEN);
++	put_unaligned_le16(CONNECT_CIPHER_CCMP, payload + 8);
++	put_unaligned_le16(conf->pmk_len, payload + 10);
++	memcpy(payload + 12, conf->pmk, conf->pmk_len);
++	slot = wifi->command_head;
++	ret = command(wifi, 0x30000, payload, sizeof(payload));
++	memzero_explicit(payload, sizeof(payload));
++	if (command_payload_consumed(wifi, slot))
++		memzero_explicit(wifi->a.window + TX_BUFFER + slot * BUFFER_SIZE,
++				 BUFFER_SIZE);
++	dev_info(&wifi->control->pdev->dev, "802.1X PMK given: %d\n", ret);
++out:
++	mutex_unlock(&wifi->lock);
++	return ret;
++}
++
++/* The firmware drops the PMK with the association. */
++static int wifi_del_pmk(struct wiphy *wiphy, struct net_device *netdev,
++			const u8 *aa)
++{
++	return 0;
++}
++
+ static const struct cfg80211_ops wifi_ops = {
++	.set_pmk = wifi_set_pmk,
++	.del_pmk = wifi_del_pmk,
+ 	.add_key = wifi_add_key,
+ 	.del_key = wifi_del_key,
+ 	.set_default_key = wifi_set_default_key,
+@@ -5700,6 +5784,8 @@
+ 	wifi->wiphy->max_num_akm_suites = CFG80211_MAX_NUM_AKM_SUITES;
+ 	wiphy_ext_feature_set(wifi->wiphy,
+ 			      NL80211_EXT_FEATURE_4WAY_HANDSHAKE_STA_PSK);
++	wiphy_ext_feature_set(wifi->wiphy,
++			      NL80211_EXT_FEATURE_4WAY_HANDSHAKE_STA_1X);
+ 	wiphy_ext_feature_set(wifi->wiphy, NL80211_EXT_FEATURE_SAE_OFFLOAD);
+ #ifdef CONFIG_PM
+ 	wifi->wiphy->wowlan = &centauri_t6050_wowlan_support;

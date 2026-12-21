@@ -22,6 +22,8 @@ backup, and expect to use macOS Recovery.
 | Speakers | works | sound plays through the built-in speakers (owner test) |
 | Camera | works | `apple-isp` driver, "MacBook Pro Camera" at 1920x1080 NV12 up to 30 fps; full sensor resolution with Neural Engine noise cleanup, close to macOS, after `ports/camera/install-camera-dtb.sh` ([docs/camera.md](docs/camera.md), [measurements](docs/camera-research.md)) |
 | HDMI port | works with `ports/hdmi` | 1920x1080 at 100 Hz, hotplug, deep sleep with and without the cable ([docs/hdmi.md](docs/hdmi.md)) |
+| School Wi-Fi (WPA2-Enterprise) | works with `ports/school-wifi` | username and password (PEAP), with PMF; tested on a test network, not yet on a campus one ([README](ports/school-wifi/README.md)) |
+| Animated screensaver | works with `ports/screensaver` | text effects in GNOME when idle, with the Ubuntu logo ([README](ports/screensaver/README.md)) |
 | Bluetooth, USB-C displays, HDMI sound | not tested yet | |
 
 ## The one thing that matters: a 27.2 startup entry

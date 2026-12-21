@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Screensaver
+Comment=Show the animated text screensaver now
+Exec=/bin/sh -c "exec $HOME/.local/bin/text-screensaver"
+Icon=preferences-desktop-screensaver
+Categories=Utility;
