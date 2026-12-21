@@ -20,7 +20,7 @@ backup, and expect to use macOS Recovery.
 | Touch ID | works | enrolled in GNOME Settings; unlocks the lock screen and `sudo` ([docs/touch-id.md](docs/touch-id.md)) |
 | Deep sleep | works | 8.1 h with the lid closed, battery 80 % to 78 % (about 0.25 %/h), wakes on lid open, CPU back to full speed ([docs/sleep.md](docs/sleep.md)) |
 | Speakers | works | sound plays through the built-in speakers (owner test) |
-| Camera | works | `apple-isp` driver, "MacBook Pro Camera" at 1920x1080 NV12 up to 30 fps; Neural Engine noise cleanup with the M5 models ([docs/camera.md](docs/camera.md)) |
+| Camera | works | `apple-isp` driver, "MacBook Pro Camera" at 1920x1080 NV12 up to 30 fps; full sensor resolution with Neural Engine noise cleanup, close to macOS, after `ports/camera/install-camera-dtb.sh` ([docs/camera.md](docs/camera.md), [measurements](docs/camera-research.md)) |
 | HDMI port | works with `ports/hdmi` | 1920x1080 at 100 Hz, hotplug, deep sleep with and without the cable ([docs/hdmi.md](docs/hdmi.md)) |
 | Bluetooth, USB-C displays, HDMI sound | not tested yet | |
 
@@ -54,7 +54,7 @@ Optional, under `ports/`, each with an `install.sh` or a doc in `docs/`:
 - `tailscale-panel`: Tailscale icon and panel in the top bar (machines, copy IP, Taildrop, exit nodes)
 - `agents-panel`: usage limits for AI coding agents in the top bar, with account switching
 - `computer-use`: lets AI agents see and control the GNOME desktop (port of hypr-computer)
-- `camera`: noise cleanup on the M5 Neural Engine and a fix for the red tint
+- `camera`: full sensor resolution and noise cleanup on the M5 Neural Engine, and the tools used to compare with macOS
 - `look`, `udev`, `grub.d`, `local-ai*`: theme, I/O tweaks, hiding other systems' partitions, local LLM setup
 
 ## Scripts

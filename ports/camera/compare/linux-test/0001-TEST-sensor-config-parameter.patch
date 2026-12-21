@@ -1,0 +1,40 @@
+diff --git a/drivers/media/platform/apple/isp/isp-drv.c b/drivers/media/platform/apple/isp/isp-drv.c
+index f2ee82b8d31b..979e23acb5c6 100644
+--- a/drivers/media/platform/apple/isp/isp-drv.c
++++ b/drivers/media/platform/apple/isp/isp-drv.c
+@@ -800,6 +800,27 @@ static int isp_of_read_coord(struct device *dev, struct device_node *np,
+ 	return 0;
+ }
+ 
++/* TEST ONLY: replace every preset's sensor config; 0 keeps the device tree. */
++static unsigned int test_config;
++module_param(test_config, uint, 0444);
++
++static void isp_test_preset(struct apple_isp *isp, struct isp_preset *p)
++{
++	if (!test_config || p->input_dim.x != 1520)
++		return;
++	/* binned 1520x1440 -> full 3040x2880: same field of view */
++	p->index = test_config;
++	p->input_dim.x = 3040;
++	p->input_dim.y = test_config == 6 ? 5760 : 2880;
++	p->crop_offset.x *= 2;
++	p->crop_offset.y *= 2;
++	p->crop_size.x *= 2;
++	p->crop_size.y *= 2;
++	dev_info(isp->dev, "TEST config %u crop %d,%d %dx%d -> %dx%d\n",
++		 p->index, p->crop_offset.x, p->crop_offset.y, p->crop_size.x,
++		 p->crop_size.y, p->output_dim.x, p->output_dim.y);
++}
++
+ static int apple_isp_init_presets(struct apple_isp *isp)
+ {
+ 	struct device *dev = isp->dev;
+@@ -853,6 +874,7 @@ static int apple_isp_init_presets(struct apple_isp *isp)
+ 		preset->crop_offset.y = xywh[1];
+ 		preset->crop_size.x = xywh[2];
+ 		preset->crop_size.y = xywh[3];
++		isp_test_preset(isp, preset);
+ 
+ 		preset++;
+ 	}
